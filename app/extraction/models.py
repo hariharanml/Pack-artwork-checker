@@ -39,12 +39,14 @@ class ExtractedSpan:
     font_name: str | None = None
     in_mrp_box: bool = False
     page_number: int = 1
+    cap_height_px: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "text": self.text,
             "bbox": [round(float(v), 2) for v in self.bbox],
             "height_px": round(float(self.height_px), 2) if self.height_px is not None else None,
+            "cap_height_px": round(float(self.cap_height_px), 2) if self.cap_height_px is not None else None,
             "panel": self.panel,
             "source": self.source,
             "confidence": round(float(self.confidence), 4),

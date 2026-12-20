@@ -231,6 +231,48 @@ def _parse_paddle_output(
     return spans
 
 
+def measure_ink_heights(image_bgr: np.ndarray, bbox: tuple[float, float, float, float]) -> tuple[float | None, float | None]:
+    """Measure (full_ink_height_px, cap_height_px) in original pixels.
+
+    - full_ink_height_px: vertical span of all rows with >=2 dark pixels (includes descenders).
+    - cap_height_px: vertical span of dense rows (>=12% of width, min 2 px), ignoring descenders.
+    Invariant to OCR upscale factor so 1x panel text and 3x MRP-box text are directly comparable.
+    """
+    if image_bgr is None or image_bgr.size == 0:
+        return None, None
+    h, w = image_bgr.shape[:2]
+    x0 = max(0, int(round(bbox[0])))
+    y0 = max(0, int(round(bbox[1])))
+    x1 = min(w, int(round(bbox[2])))
+    y1 = min(h, int(round(bbox[3])))
+    if x1 <= x0 or y1 <= y0:
+        return None, None
+
+    crop = cv2.cvtColor(image_bgr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+    bg = float(np.median(crop))
+    ink = crop < (bg - 35.0)
+    row_cnt = ink.sum(axis=1)
+
+    full_rows = np.where(row_cnt >= 2)[0]
+    full_h = float(full_rows[-1] - full_rows[0] + 1) if len(full_rows) else None
+    if full_h is not None and full_h < MIN_RELIABLE_HEIGHT_PX:
+        full_h = None
+
+    cap_thresh = max(2.0, crop.shape[1] * 0.12)
+    cap_rows = np.where(row_cnt >= cap_thresh)[0]
+    cap_h = float(cap_rows[-1] - cap_rows[0] + 1) if len(cap_rows) else full_h
+    if cap_h is not None and cap_h < MIN_RELIABLE_HEIGHT_PX:
+        cap_h = None
+
+    return full_h, cap_h
+
+
+def measure_ink_cap_height(image_bgr: np.ndarray, bbox: tuple[float, float, float, float]) -> float | None:
+    """Backward-compatible helper returning measured cap_height_px."""
+    _, cap_h = measure_ink_heights(image_bgr, bbox)
+    return cap_h
+
+
 def run_ocr_on_crop(
     image_bgr: np.ndarray,
     *,

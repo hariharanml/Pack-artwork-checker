@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from app.extraction.models import ExtractedSpan, ExtractionResult, normalize_raw_text
-from app.extraction.ocr import DEFAULT_CONF_THRESHOLD, run_ocr_on_crop
+from app.extraction.ocr import DEFAULT_CONF_THRESHOLD, measure_ink_heights, run_ocr_on_crop
 from app.extraction.panels import classify_panel_texts, detect_mrp_box, detect_panels
 
 cv2.setNumThreads(1)
@@ -147,6 +147,16 @@ def _extract_image_bgr(
         all_spans.extend(panel_spans)
         if panel_label not in detected_labels:
             detected_labels.append(panel_label)
+
+    # Normalize OCR glyph heights to original-image ink metrics so spans from
+    # different upscale factors (e.g. 1x panel vs 3x MRP box) are directly comparable.
+    for span in all_spans:
+        if span.source.startswith("paddleocr") and span.confidence >= conf_threshold and span.height_px is not None:
+            full_h, cap_h = measure_ink_heights(image_bgr, span.bbox)
+            if full_h is not None:
+                span.height_px = full_h
+            if cap_h is not None:
+                span.cap_height_px = cap_h
 
     # Sort panel labels predictably: front, back, then unknown.
     order = {"front": 0, "back": 1, "unknown": 2}
