@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import desc, select, text
+from sqlalchemy import asc, desc, select, text
 from sqlalchemy.orm import Session
 
 from app.models import AuditEvent
@@ -95,3 +95,58 @@ def append_audit_event(
     db.add(event_row)
     db.flush()
     return event_row
+
+
+def verify_audit_chain(db: Session) -> dict[str, object]:
+    """Verify full SHA-256 hash chain integrity from genesis (seq=1).
+
+    Detects:
+    - modified hash or payload fields (recomputed this_hash mismatch)
+    - broken prev_hash links
+    - deleted events (seq gap)
+    - reordered events (seq mismatch / prev_hash mismatch)
+    """
+    rows = db.execute(select(AuditEvent).order_by(asc(AuditEvent.seq))).scalars().all()
+    expected_prev = GENESIS_HASH
+    expected_seq = 1
+
+    for row in rows:
+        if row.seq != expected_seq:
+            return {
+                "valid": False,
+                "checked_count": expected_seq - 1,
+                "broken_at_seq": row.seq,
+                "reason": f"Sequence gap/reorder: expected seq={expected_seq}, got seq={row.seq}",
+            }
+        if row.prev_hash != expected_prev:
+            return {
+                "valid": False,
+                "checked_count": expected_seq - 1,
+                "broken_at_seq": row.seq,
+                "reason": f"prev_hash mismatch at seq={row.seq}",
+            }
+        recomputed = compute_event_hash(
+            prev_hash=row.prev_hash,
+            seq=row.seq,
+            event_type=row.event_type,
+            entity_type=row.entity_type,
+            entity_id=row.entity_id,
+            actor_id=row.actor_id,
+            payload=row.payload or {},
+            created_at=row.created_at,
+        )
+        if row.this_hash != recomputed:
+            return {
+                "valid": False,
+                "checked_count": expected_seq - 1,
+                "broken_at_seq": row.seq,
+                "reason": f"this_hash mismatch at seq={row.seq}",
+            }
+        expected_prev = row.this_hash
+        expected_seq += 1
+
+    return {
+        "valid": True,
+        "checked_count": len(rows),
+        "broken_at_seq": None,
+    }
