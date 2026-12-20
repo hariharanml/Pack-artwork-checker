@@ -1,8 +1,9 @@
-"""FastAPI application factory and Module 1 endpoints."""
+"""FastAPI application factory and core routers."""
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import check_db_connection
 
@@ -29,6 +30,8 @@ def create_app() -> FastAPI:
         if db_error:
             payload["db_error"] = db_error
         return JSONResponse(status_code=200 if db_ok else 503, content=payload)
+
+    application.include_router(auth_router)
 
     return application
 

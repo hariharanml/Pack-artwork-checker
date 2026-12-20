@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     database_url: str = Field(default="sqlite:///./local_dev.db")
 
     # Session cookie settings
-    session_cookie_name: str = Field(default="pac_session")
-    session_cookie_secure: bool = Field(default=False)
+    session_cookie_name: str = Field(default="session_id")
+    session_cookie_secure: bool = Field(default=True)
     session_ttl_hours: int = Field(default=24, ge=1, le=720)
 
     # Supabase Storage

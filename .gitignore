@@ -14,3 +14,5 @@ htmlcov/
 *.log
 .DS_Store
 *.db
+seed_credentials.local.txt
+*.local.txt
