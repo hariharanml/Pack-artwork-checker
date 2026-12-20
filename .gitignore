@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+.venv/
+venv/
+node_modules/
+htmlcov/
+.coverage
+.pytest_cache/
+*.zip
+03-pack-artwork-checker/
+*.log
+.DS_Store
