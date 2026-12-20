@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .env
 .env.*
+!.env.example
 .venv/
 venv/
 node_modules/
@@ -12,3 +13,4 @@ htmlcov/
 03-pack-artwork-checker/
 *.log
 .DS_Store
+*.db
