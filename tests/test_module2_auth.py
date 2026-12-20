@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.audit import GENESIS_HASH, compute_event_hash
 from app.auth.security import hash_password
+from app.config import get_settings
 from app.db import Base, get_db
 from app.main import create_app
 from app.models import AuditEvent, SessionRecord, User, UserRole
@@ -19,7 +20,10 @@ from scripts.seed_users import SEED_ACCOUNTS, seed_users
 
 
 @pytest.fixture()
-def auth_env():
+def auth_env(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "true")
+    get_settings.cache_clear()
+
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -71,6 +75,7 @@ def auth_env():
     client = TestClient(app, base_url="https://testserver")
     yield client, TestingSessionLocal
     engine.dispose()
+    get_settings.cache_clear()
 
 
 def _login_json(client: TestClient, email: str, password: str):
@@ -118,6 +123,21 @@ def test_login_success_and_cookie_flags(auth_env) -> None:
             created_at=ev.created_at,
         )
         assert ev.this_hash == recomputed
+
+
+def test_login_cookie_without_secure_when_disabled(auth_env, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _ = auth_env
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    get_settings.cache_clear()
+
+    resp = _login_json(client, "uploader@example.com", "SecretPass!123")
+    assert resp.status_code == 200
+
+    lower = resp.headers.get("set-cookie", "").lower()
+    assert "session_id=" in lower
+    assert "httponly" in lower
+    assert "samesite=lax" in lower
+    assert "secure" not in lower
 
 
 def test_login_failure_returns_401_and_audits(auth_env) -> None:
