@@ -23,6 +23,7 @@ from app.models import (
     UserRole,
     VersionStatus,
 )
+from app.notifications.outbox import enqueue_notification
 
 # R4.1: Strict 5-stage approval order.
 STAGE_ROLES: dict[int, UserRole] = {
@@ -296,7 +297,7 @@ def approve_stage(
     db.add(approval)
     db.flush()
 
-    append_audit_event(
+    ev_approved = append_audit_event(
         db,
         event_type="STAGE_APPROVED",
         entity_type="artwork_version",
@@ -312,8 +313,11 @@ def approve_stage(
         },
     )
 
+    artwork_obj = db.get(Artwork, version.artwork_id)
+    display_label = artwork_obj.display_label if artwork_obj is not None else str(version.artwork_id)
+
     if stage == 5:
-        append_audit_event(
+        ev_rtp = append_audit_event(
             db,
             event_type="MARKED_READY_TO_PRINT",
             entity_type="artwork_version",
@@ -325,6 +329,50 @@ def approve_stage(
                 "demoted_version_ids": demoted_ids,
             },
         )
+        # Notify uploader that all 5 approvals are complete (never notify actor).
+        if version.uploaded_by is not None and version.uploaded_by != actor.id:
+            uploader_user = db.get(User, version.uploaded_by)
+            if uploader_user is not None and uploader_user.is_active:
+                enqueue_notification(
+                    db,
+                    audit_event_id=ev_rtp.id,
+                    recipient_email=uploader_user.email,
+                    subject=f"[Pack Check] {display_label} v{version.version_number} is Ready to Print",
+                    template_key="marked_ready_to_print",
+                    payload={
+                        "display_label": display_label,
+                        "version_number": version.version_number,
+                        "stage_name": required_role.value.replace("_", " ").title(),
+                        "action": "Ready to Print",
+                        "comment": clean_comment,
+                    },
+                )
+    else:
+        # Notify next stage role's active user(s), excluding the actor who just acted.
+        next_role = STAGE_ROLES[stage + 1]
+        recipients = db.execute(
+            select(User).where(
+                User.role == next_role,
+                User.is_active.is_(True),
+                User.id != actor.id,
+            )
+        ).scalars().all()
+        for recipient in recipients:
+            enqueue_notification(
+                db,
+                audit_event_id=ev_approved.id,
+                recipient_email=recipient.email,
+                subject=f"[Pack Check] Approval needed: {display_label} v{version.version_number} ({next_role.value.replace('_', ' ').title()})",
+                template_key="stage_approved",
+                payload={
+                    "display_label": display_label,
+                    "version_number": version.version_number,
+                    "stage_name": required_role.value.replace("_", " ").title(),
+                    "next_stage_name": next_role.value.replace("_", " ").title(),
+                    "action": "Approved",
+                    "comment": clean_comment,
+                },
+            )
 
     db.flush()
     return _load_version_or_404(db, version_id)
@@ -401,7 +449,7 @@ def reject_stage(
     db.add(approval)
     db.flush()
 
-    append_audit_event(
+    ev_rejected = append_audit_event(
         db,
         event_type="STAGE_REJECTED",
         entity_type="artwork_version",
@@ -415,6 +463,26 @@ def reject_stage(
             "comment": clean_comment,
         },
     )
+    # Notify uploader of rejection with required comment (never notify actor).
+    if version.uploaded_by is not None and version.uploaded_by != actor.id:
+        uploader_user = db.get(User, version.uploaded_by)
+        if uploader_user is not None and uploader_user.is_active:
+            artwork_obj = db.get(Artwork, version.artwork_id)
+            display_label = artwork_obj.display_label if artwork_obj is not None else str(version.artwork_id)
+            enqueue_notification(
+                db,
+                audit_event_id=ev_rejected.id,
+                recipient_email=uploader_user.email,
+                subject=f"[Pack Check] Rejected: {display_label} v{version.version_number} ({required_role.value.replace('_', ' ').title()})",
+                template_key="stage_rejected",
+                payload={
+                    "display_label": display_label,
+                    "version_number": version.version_number,
+                    "stage_name": required_role.value.replace("_", " ").title(),
+                    "action": "Rejected",
+                    "comment": clean_comment,
+                },
+            )
     db.flush()
     return _load_version_or_404(db, version_id)
 

@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user, verify_csrf
 from app.db import get_db
 from app.models import ArtworkVersion, User
+from app.notifications.outbox import flush_outbox
 from app.workflow.service import (
     WorkflowError,
     approve_stage,
@@ -19,7 +21,17 @@ from app.workflow.service import (
     submit_version,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/versions", tags=["workflow"])
+
+
+def _safe_flush_outbox(bind: Any) -> None:
+    """Post-commit outbox flush. Never raises into the request lifecycle."""
+    try:
+        with Session(bind=bind) as bg_db:
+            flush_outbox(bg_db)
+    except Exception:
+        logger.exception("Background outbox flush failed (workflow state unaffected)")
 
 
 def _parse_version_uuid(version_id: str) -> uuid.UUID:
@@ -96,6 +108,7 @@ async def submit_version_endpoint(
 async def approve_stage_endpoint(
     version_id: str,
     request: Request,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -135,6 +148,7 @@ async def approve_stage_endpoint(
         db.rollback()
         return _handle_workflow_error(exc)
 
+    background_tasks.add_task(_safe_flush_outbox, db.get_bind())
     return _serialize_version(updated)
 
 
@@ -142,6 +156,7 @@ async def approve_stage_endpoint(
 async def reject_stage_endpoint(
     version_id: str,
     request: Request,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -169,4 +184,5 @@ async def reject_stage_endpoint(
         db.rollback()
         return _handle_workflow_error(exc)
 
+    background_tasks.add_task(_safe_flush_outbox, db.get_bind())
     return _serialize_version(updated)
