@@ -16,3 +16,4 @@ htmlcov/
 *.db
 seed_credentials.local.txt
 *.local.txt
+uploads/

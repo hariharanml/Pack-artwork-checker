@@ -10,6 +10,7 @@ from app.db import check_db_connection
 from app.exports.routes import router as exports_router
 from app.notifications.routes import router as notifications_router
 from app.products.routes import router as products_router
+from app.ui.routes import router as ui_router
 from app.workflow.routes import router as workflow_router
 
 
@@ -42,6 +43,7 @@ def create_app() -> FastAPI:
     application.include_router(notifications_router)
     application.include_router(workflow_router)
     application.include_router(audit_router)
+    application.include_router(ui_router)
 
     return application
 

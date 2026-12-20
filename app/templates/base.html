@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Pack Artwork Checker{% endblock %}</title>
+  <style>
+    :root { --bg: #f6f6f4; --card: #fff; --border: #d8dce0; --text: #1f2328; --muted: #59636e; --accent: #1f2328; --ok-bg: #e7f6ec; --ok-fg: #14532d; --fail-bg: #fef2f2; --fail-fg: #991b1b; --warn-bg: #fff7ed; --warn-fg: #9a3412; --info-bg: #eef2ff; --info-fg: #3730a3; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; font-size: 14px; line-height: 1.45; }
+    nav { background: var(--card); border-bottom: 1px solid var(--border); padding: 0.75rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .nav-links { display: flex; align-items: center; gap: 1rem; }
+    .nav-links a { color: var(--text); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+    .nav-links a:hover { text-decoration: underline; }
+    .brand { font-weight: 700; letter-spacing: 0.02em; margin-right: 0.5rem; }
+    .nav-user { display: flex; align-items: center; gap: 0.75rem; font-size: 0.875rem; color: var(--muted); }
+    main { max-width: 1180px; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.75rem; }
+    h2 { font-size: 1.05rem; margin: 0 0 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid #ebedf0; vertical-align: top; }
+    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #fafbfc; }
+    .btn { display: inline-block; padding: 0.45rem 0.85rem; border-radius: 5px; border: 1px solid #c5cbd2; background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #f0f2f4; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: #32383f; }
+    .btn-danger { background: #b42318; color: #fff; border-color: #b42318; }
+    .btn-danger:hover { background: #912018; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 0.15rem 0.45rem; border-radius: 4px; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em; }
+    .b-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .b-fail { background: var(--fail-bg); color: var(--fail-fg); }
+    .b-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .b-info { background: var(--info-bg); color: var(--info-fg); }
+    .b-muted { background: #eef1f4; color: var(--muted); }
+    .banner { padding: 0.7rem 0.9rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.9rem; border: 1px solid transparent; }
+    .banner-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: #bbf7d0; }
+    .banner-fail { background: var(--fail-bg); color: var(--fail-fg); border-color: #fecaca; }
+    .banner-info { background: var(--info-bg); color: var(--info-fg); border-color: #c7d2fe; }
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; }
+    .grid-2 { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    input[type="text"], input[type="file"], select, textarea { width: 100%; padding: 0.5rem 0.6rem; border: 1px solid #c5cbd2; border-radius: 5px; font-size: 0.9rem; font-family: inherit; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .field { margin-bottom: 0.9rem; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-links">
+      <span class="brand">Pack Artwork Checker</span>
+      <a href="/dashboard">Dashboard</a>
+      {% if can_audit %}<a href="/audit">Audit</a>{% endif %}
+      <a href="/exports/check-results.csv">Export CSV</a>
+    </div>
+    <div class="nav-user">
+      <span>{{ user.full_name }} ({{ role }})</span>
+      <form method="post" action="/auth/logout" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn" type="submit">Log out</button>
+      </form>
+    </div>
+  </nav>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -16,7 +16,6 @@ from app.audit import append_audit_event
 from app.auth.deps import (
     get_current_session,
     get_current_user,
-    get_optional_session,
     require_role,
     verify_csrf,
 )
@@ -215,27 +214,3 @@ def list_users_admin(
             for u in users
         ]
     }
-
-
-@router.get("/dashboard", response_class=HTMLResponse, tags=["ui"])
-def dashboard(
-    request: Request,
-    session_row: SessionRecord | None = Depends(get_optional_session),
-    db: Session = Depends(get_db),
-) -> Response:
-    if session_row is None:
-        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-    user = db.get(User, session_row.user_id)
-    if user is None or not user.is_active:
-        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-
-    role_value = user.role.value if isinstance(user.role, UserRole) else str(user.role)
-    return templates.TemplateResponse(
-        request=request,
-        name="dashboard.html",
-        context={
-            "user": user,
-            "role": role_value,
-            "csrf_token": session_row.csrf_token,
-        },
-    )

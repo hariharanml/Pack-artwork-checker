@@ -1,24 +1,70 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dashboard — Pack Artwork Checker</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #f6f6f4; color: #1f2328; margin: 0; padding: 2rem; }
-    .card { background: #fff; border: 1px solid #d8dce0; border-radius: 8px; padding: 1.5rem 2rem; max-width: 720px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
-    h1 { font-size: 1.15rem; margin: 0; }
-    button { padding: 0.5rem 0.9rem; border: 1px solid #c5cbd2; border-radius: 5px; background: #fff; color: #1f2328; font-weight: 600; cursor: pointer; }
-    button:hover { background: #f0f2f4; }
-  </style>
-</head>
-<body>
-  <main class="card">
+{% extends "base.html" %}
+{% block title %}Dashboard — Pack Artwork Checker{% endblock %}
+{% block content %}
+<div class="row-between" style="margin-bottom:1rem;">
+  <div>
     <h1>Hello {{ user.full_name }} ({{ role }})</h1>
-    <form method="post" action="/auth/logout">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit">Log out</button>
-    </form>
-  </main>
-</body>
-</html>
+    <div class="muted">
+      {% if pending_for_me > 0 %}
+        <strong>{{ pending_for_me }}</strong> artwork{{ 's' if pending_for_me != 1 else '' }} waiting on your approval.
+      {% else %}
+        No artworks currently waiting on your approval.
+      {% endif %}
+    </div>
+  </div>
+  {% if can_upload %}
+    <a class="btn btn-primary" href="/artworks/new">Upload new artwork</a>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Artworks</h2>
+  {% if artworks %}
+    <table>
+      <thead>
+        <tr>
+          <th>Artwork</th>
+          <th>Product</th>
+          <th>Version</th>
+          <th>Status</th>
+          <th>Stage / Waiting on</th>
+          <th>Updated</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in artworks %}
+          <tr>
+            <td><strong>{{ row.display_label }}</strong></td>
+            <td>{{ row.product_name }} <span class="muted">({{ row.product_code }})</span></td>
+            <td>v{{ row.latest_version }}</td>
+            <td>
+              {% if row.status == 'READY_TO_PRINT' %}
+                <span class="badge b-ok">{{ row.status }}</span>
+              {% elif row.status == 'REJECTED' %}
+                <span class="badge b-fail">{{ row.status }}</span>
+              {% elif row.status == 'IN_REVIEW' %}
+                <span class="badge b-info">{{ row.status }}</span>
+              {% else %}
+                <span class="badge b-muted">{{ row.status }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if row.current_stage %}
+                Stage {{ row.current_stage }} — {{ row.waiting_on }}
+                {% if row.is_my_turn %}<span class="badge b-warn">Your turn</span>{% endif %}
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+            <td class="muted">{{ row.updated_at.strftime('%Y-%m-%d %H:%M') if row.updated_at else '—' }}</td>
+            <td><a class="btn" href="/artworks/{{ row.artwork_id }}">Open</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No artworks uploaded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Audit Trail — Pack Artwork Checker{% endblock %}
+{% block content %}
+<div class="row-between" style="margin-bottom:1rem;">
+  <h1>Audit Trail</h1>
+  <div style="display:flex;gap:0.5rem;">
+    <a class="btn btn-primary" href="/audit?verify=1{% if entity_id %}&entity_id={{ entity_id }}{% endif %}{% if event_type %}&event_type={{ event_type }}{% endif %}">Verify chain</a>
+    {% if entity_id or event_type %}
+      <a class="btn" href="/audit">Clear filter</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if verify_result %}
+  {% if verify_result.valid %}
+    <div class="banner banner-ok"><strong>Chain valid:</strong> verified {{ verify_result.checked_count }} event(s) from genesis.</div>
+  {% else %}
+    <div class="banner banner-fail"><strong>Chain broken</strong> at seq={{ verify_result.broken_at_seq }}: {{ verify_result.reason }}</div>
+  {% endif %}
+{% endif %}
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Seq</th><th>Event</th><th>Entity</th><th>Actor</th><th>Time (UTC)</th><th>Hash (prefix)</th></tr>
+    </thead>
+    <tbody>
+      {% for ev in events %}
+        <tr>
+          <td class="mono">{{ ev.seq }}</td>
+          <td><strong>{{ ev.event_type }}</strong></td>
+          <td class="mono">{{ ev.entity_type }}:{{ ev.entity_id|string|truncate(12, True, '…') }}</td>
+          <td>{{ actors_map.get(ev.actor_id, '—') }}</td>
+          <td class="muted">{{ ev.created_at.strftime('%Y-%m-%d %H:%M:%S') if ev.created_at else '—' }}</td>
+          <td class="mono muted">{{ ev.this_hash[:12] }}…</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">No audit events match this filter.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div style="margin-top:0.75rem;display:flex;gap:0.5rem;">
+    {% if page > 1 %}
+      <a class="btn" href="/audit?page={{ page - 1 }}{% if entity_id %}&entity_id={{ entity_id }}{% endif %}">Previous</a>
+    {% endif %}
+    {% if events|length == 50 %}
+      <a class="btn" href="/audit?page={{ page + 1 }}{% if entity_id %}&entity_id={{ entity_id }}{% endif %}">Next</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

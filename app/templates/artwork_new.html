@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Upload Artwork — Pack Artwork Checker{% endblock %}
+{% block content %}
+<div class="card" style="max-width:620px;margin:0 auto;">
+  <h1>Upload new artwork</h1>
+  <p class="muted">Accepted formats: PNG, JPEG, PDF (max 15 MB). Uploading runs extraction and deterministic compliance checks, then submits v1 to Stage 1 (Design Lead).</p>
+  {% if error %}
+    <div class="banner banner-fail" role="alert">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="/artworks/upload" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="product_id">Product (master SKU)</label>
+      <select id="product_id" name="product_id" required>
+        <option value="">Select a product...</option>
+        {% for p in products %}
+          <option value="{{ p.id }}">{{ p.product_code }} — {{ p.product_name }} ({{ p.net_quantity }}, MRP Rs {{ p.mrp_inr }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="display_label">Display label (optional)</label>
+      <input id="display_label" name="display_label" type="text" placeholder="Defaults to filename stem">
+    </div>
+    <div class="field">
+      <label for="file">Artwork file (PNG / JPEG / PDF)</label>
+      <input id="file" name="file" type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" required>
+    </div>
+    <div style="display:flex;gap:0.75rem;">
+      <button class="btn btn-primary" type="submit">Upload &amp; Validate</button>
+      <a class="btn" href="/dashboard">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

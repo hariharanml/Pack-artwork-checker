@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}{{ artwork.display_label }} — Pack Artwork Checker{% endblock %}
+{% block content %}
+<div class="row-between" style="margin-bottom:1rem;">
+  <div>
+    <h1 style="margin-bottom:0.2rem;">{{ artwork.display_label }}</h1>
+    <div class="muted">
+      {% if product %}{{ product.product_name }} ({{ product.product_code }}) · {{ product.net_quantity }} · MRP Rs {{ product.mrp_inr }}{% endif %}
+    </div>
+  </div>
+  <div style="display:flex;gap:0.5rem;">
+    {% if can_audit %}
+      <a class="btn" href="/audit?entity_id={{ selected.id }}">Audit trail</a>
+    {% endif %}
+    <a class="btn" href="/dashboard">Back to dashboard</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Versions</h2>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+    {% for v in versions %}
+      <a class="btn {% if v.id == selected.id %}btn-primary{% endif %}" href="/artworks/{{ artwork.id }}?ver={{ v.version_number }}">
+        v{{ v.version_number }} · {{ v.status.value }}
+        {% if v.status.value == 'READY_TO_PRINT' %} (FINAL){% endif %}
+      </a>
+    {% endfor %}
+  </div>
+  <div class="muted" style="margin-top:0.5rem;font-size:0.82rem;">
+    Selected: <strong>v{{ selected.version_number }}</strong> ·
+    Uploaded by {{ users_map.get(selected.uploaded_by, 'System') }} on {{ selected.created_at.strftime('%Y-%m-%d %H:%M UTC') }} ·
+    Panels: {{ selected.panels_detected | join(', ') if selected.panels_detected else 'none' }}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div>
+    <div class="card">
+      <h2>Artwork Preview</h2>
+      {% if is_pdf %}
+        <p><a class="btn" href="/versions/{{ selected.id }}/file" target="_blank">Open PDF preview</a></p>
+      {% else %}
+        <img src="/versions/{{ selected.id }}/file" alt="{{ artwork.display_label }} v{{ selected.version_number }}" style="width:100%;height:auto;border:1px solid var(--border);border-radius:4px;">
+      {% endif %}
+    </div>
+
+    {% if can_upload %}
+      <div class="card">
+        <h2>Upload new version (resets to Stage 1)</h2>
+        <form method="post" action="/artworks/{{ artwork.id }}/versions" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field">
+            <input name="file" type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" required>
+          </div>
+          <button class="btn" type="submit">Upload v{{ versions[0].version_number + 1 }}</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Approval Status</h2>
+      <p style="margin:0 0 0.75rem;">
+        Status:
+        {% if selected.status.value == 'READY_TO_PRINT' %}
+          <span class="badge b-ok">{{ selected.status.value }}</span>
+        {% elif selected.status.value == 'REJECTED' %}
+          <span class="badge b-fail">{{ selected.status.value }}</span>
+        {% elif selected.status.value == 'IN_REVIEW' %}
+          <span class="badge b-info">{{ selected.status.value }}</span>
+        {% else %}
+          <span class="badge b-muted">{{ selected.status.value }}</span>
+        {% endif %}
+        {% if selected.current_stage %}
+          · <strong>Stage {{ selected.current_stage }}</strong> (waiting on <strong>{{ waiting_on }}</strong>)
+        {% endif %}
+      </p>
+
+      {% if is_self_upload and selected.status.value == 'IN_REVIEW' %}
+        <div class="banner banner-info">You uploaded this version and cannot approve or reject it (R4.4 separation of duties).</div>
+      {% endif %}
+
+      {% if selected.status.value == 'IN_REVIEW' %}
+        <form method="post" action="/versions/{{ selected.id }}/approve" style="margin-bottom:0.75rem;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="lock_version" value="{{ selected.lock_version }}">
+          <div class="field">
+            <label for="approve_comment">Approval comment (optional)</label>
+            <input id="approve_comment" name="comment" type="text" placeholder="Optional note" {% if not can_act %}disabled{% endif %}>
+          </div>
+          <button class="btn btn-primary" type="submit" {% if not can_act %}disabled{% endif %}>
+            Approve Stage {{ selected.current_stage }}
+          </button>
+        </form>
+
+        <form method="post" action="/versions/{{ selected.id }}/reject">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="lock_version" value="{{ selected.lock_version }}">
+          <div class="field">
+            <label for="reject_comment">Rejection comment (required)</label>
+            <textarea id="reject_comment" name="comment" rows="2" placeholder="Explain what must be fixed" {% if not can_act %}disabled{% endif %} required></textarea>
+          </div>
+          <button class="btn btn-danger" type="submit" {% if not can_act %}disabled{% endif %}>
+            Reject
+          </button>
+        </form>
+      {% elif can_resubmit %}
+        <form method="post" action="/versions/{{ selected.id }}/submit">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="lock_version" value="{{ selected.lock_version }}">
+          <button class="btn btn-primary" type="submit">Submit / Resubmit to Stage 1</button>
+        </form>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Findings (v{{ selected.version_number }})</h2>
+      {% if actionable_count == 0 %}
+        <div class="banner banner-ok"><strong>NONE</strong> — No problems found across checked rules.</div>
+      {% else %}
+        {% for status_group in ['FAIL', 'REVIEW_REQUIRED', 'PASS'] %}
+          {% set items = grouped_findings[status_group] %}
+          {% if items %}
+            <h3 style="font-size:0.85rem;text-transform:uppercase;color:var(--muted);margin:0.75rem 0 0.4rem;">{{ status_group }} ({{ items|length }})</h3>
+            <table>
+              <thead>
+                <tr><th>Rule(s)</th><th>Type</th><th>Detail &amp; Evidence</th></tr>
+              </thead>
+              <tbody>
+                {% for f in items %}
+                  <tr>
+                    <td><span class="badge {% if status_group == 'FAIL' %}b-fail{% elif status_group == 'REVIEW_REQUIRED' %}b-warn{% else %}b-ok{% endif %}">{{ f.rule_ids | join(', ') }}</span></td>
+                    <td class="mono">{{ f.error_type }}</td>
+                    <td>
+                      <div>{{ f.detail }}</div>
+                      {% if f.evidence and (f.evidence.get('panel') or f.evidence.get('bbox')) %}
+                        <div class="muted mono" style="margin-top:0.2rem;">
+                          panel={{ f.evidence.get('panel') }}
+                          {% if f.evidence.get('bbox') %} bbox={{ f.evidence.get('bbox') }}{% endif %}
+                          {% if f.evidence.get('height_px') %} h={{ f.evidence.get('height_px') }}px{% endif %}
+                          {% if f.confidence is not none %} conf={{ f.confidence }}{% endif %}
+                        </div>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Version &amp; Approval History Timeline</h2>
+  {% for v in versions %}
+    <div style="margin-bottom:1rem;">
+      <strong>v{{ v.version_number }}</strong> — <span class="badge b-muted">{{ v.status.value }}</span>
+      <span class="muted">uploaded by {{ users_map.get(v.uploaded_by, 'System') }} at {{ v.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+      {% set timeline = approvals_by_ver.get(v.id, []) %}
+      {% if timeline %}
+        <table style="margin-top:0.4rem;">
+          <thead>
+            <tr><th>Stage</th><th>Role</th><th>Actor</th><th>Decision</th><th>Comment</th><th>Time</th><th>Step Duration</th></tr>
+          </thead>
+          <tbody>
+            {% for step in timeline %}
+              <tr>
+                <td>{{ step.stage }}</td>
+                <td>{{ step.role }}</td>
+                <td>{{ users_map.get(step.actor_id, 'User') }}</td>
+                <td><span class="badge {% if step.decision == 'APPROVED' %}b-ok{% else %}b-fail{% endif %}">{{ step.decision }}</span></td>
+                <td>{{ step.comment or '—' }}</td>
+                <td class="muted">{{ step.decided_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td class="mono muted">{{ step.duration }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="muted" style="margin-top:0.25rem;font-size:0.82rem;">No approval decisions recorded yet.</div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
