@@ -39,7 +39,7 @@ def _extract_front_claim_spans(extraction: ExtractionResult, product: ProductRec
         norm = normalize_claim_text(raw)
         if not norm or len(norm) < 4:
             continue
-        # Exclude explicit panel tags like "A04 - FRONT" and brand wordmark.
+        # Exclude explicit panel tags like "<label> - FRONT" and brand wordmark.
         if _PANEL_TAG_RE.search(raw) and len(raw) <= 24:
             continue
         if norm == "pilgrim":

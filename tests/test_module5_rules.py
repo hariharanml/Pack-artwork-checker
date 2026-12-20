@@ -209,20 +209,37 @@ def test_ground_truth_a06_missing_batch_and_expiry() -> None:
     }
 
 
-def test_ground_truth_a07_two_distinct_locations_no_autocorrect() -> None:
+def test_ground_truth_a07_three_distinct_defects_no_autocorrect() -> None:
     prods = _load_master_products()
     p3 = prods["P3"]
+    ings_with_typo = [
+        "Niacinamde" if ing == "Niacinamide" else ing
+        for ing in p3.ingredients_in_order
+    ]
     res = evaluate_artwork(
-        _make_standard_pack(p3, product_name="10% Niacinamde Face Serum", directions_heading="DIRECTONS"),
+        _make_standard_pack(
+            p3,
+            product_name="10% Niacinamde Face Serum",
+            directions_heading="DIRECTONS",
+            ingredients_override=ings_with_typo,
+        ),
         product=p3,
     )
-    assert len(res.findings) == 2
-    by_type = {f.error_type: f for f in res.findings}
-    assert set(by_type.keys()) == {"PRODUCT_NAME_MISMATCH", "SPELLING_ERROR"}
-    assert by_type["PRODUCT_NAME_MISMATCH"].rule_ids == ["R1.1", "R2.2"]
-    assert "Niacinamde" in by_type["PRODUCT_NAME_MISMATCH"].detail
-    assert by_type["SPELLING_ERROR"].rule_ids == ["R2.2"]
-    assert "DIRECTONS" in by_type["SPELLING_ERROR"].detail
+    assert len(res.findings) == 3
+    by_rules = {tuple(f.rule_ids): f for f in res.findings}
+    assert set(by_rules.keys()) == {("R1.1", "R2.2"), ("R1.11", "R2.2"), ("R2.2",)}
+
+    name_finding = by_rules[("R1.1", "R2.2")]
+    assert name_finding.error_type == "PRODUCT_NAME_MISMATCH"
+    assert "Niacinamde" in name_finding.detail
+
+    ing_finding = by_rules[("R1.11", "R2.2")]
+    assert ing_finding.error_type == "SPELLING_ERROR"
+    assert "Niacinamde" in ing_finding.detail
+
+    heading_finding = by_rules[("R2.2",)]
+    assert heading_finding.error_type == "SPELLING_ERROR"
+    assert "DIRECTONS" in heading_finding.detail
 
 
 def test_ground_truth_a09_wrong_unit() -> None:

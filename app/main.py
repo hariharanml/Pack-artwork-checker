@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import check_db_connection
+from app.exports.routes import router as exports_router
 from app.products.routes import router as products_router
 
 
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
 
     application.include_router(auth_router)
     application.include_router(products_router)
+    application.include_router(exports_router)
 
     return application
 

@@ -172,7 +172,7 @@ def classify_panel_texts(texts: list[str]) -> str:
     joined = " ".join(texts)
     lower = joined.lower()
 
-    # Strongest signal: explicit panel header tag (e.g. "A01 - FRONT", "BACK").
+    # Strongest signal: explicit panel header tag (e.g. "<label> - FRONT", "BACK").
     # Check top/short lines first.
     has_front_tag = any(_FRONT_TAG_RE.search(t) and len(t) <= 32 for t in texts)
     has_back_tag = any(_BACK_TAG_RE.search(t) and len(t) <= 32 for t in texts)

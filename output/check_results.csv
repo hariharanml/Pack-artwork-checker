@@ -1,0 +1,21 @@
+artwork,error_type,detail
+A01,NONE,"No problems found (rules R1.1-R1.12, R2.1-R2.2, R3.1-R3.3 checked)"
+A02,MRP_MISMATCH,[R1.3] MRP mismatch: extracted Rs 499 ('MRP Rs s 499.00 ) (Inclusive of all taxes)') vs master Rs 449
+A03,MISSING_NET_QUANTITY,[R1.2] Net quantity declaration missing; expected '30 ml'
+A04,BANNED_MEDICAL_CLAIM,"[R3.1, R3.2] Claim 'Cures hair fall in 2 weeks' contains banned medical term(s) 'cures' and is not in approved_claims"
+A04,BANNED_ABSOLUTE_CLAIM,"[R3.1, R3.3] Claim '100% guaranteed results' contains banned absolute/guarantee term(s) '100%', 'guaranteed' and is not in approved_claims"
+A05,MISSING_INGREDIENT,[R1.11] Missing ingredient 'Ascorbyl Glucoside' from ingredient list
+A06,MISSING_BATCH_NUMBER,[R1.5] Batch number declaration ('Batch No.') missing
+A06,MISSING_EXPIRY,[R1.7] Expiry / 'Use before' declaration missing
+A07,PRODUCT_NAME_MISMATCH,"[R1.1, R2.2] Product name '10% Niacinamde Face Serum' does not match master '10% Niacinamide Face Serum'"
+A07,SPELLING_ERROR,"[R1.11, R2.2] Ingredient spelling error: extracted 'Niacinamde' vs master 'Niacinamide'"
+A07,SPELLING_ERROR,[R2.2] Section heading spelling error: extracted 'DIRECTONS' vs expected 'DIRECTIONS'
+A08,NONE,"No problems found (rules R1.1-R1.12, R2.1-R2.2, R3.1-R3.3 checked)"
+A09,NET_QUANTITY_WRONG_UNIT,[R1.2] Net quantity unit mismatch: extracted '200 g' (mass) vs master '200 ml' (volume)
+A10,MISSING_MANUFACTURER_ADDRESS,[R1.8] Manufacturer address and PIN code missing
+A10,MISSING_MANUFACTURER_NAME,[R1.8] Manufacturer name ('Manufactured by') missing
+A10,MISSING_LICENCE_NUMBER,[R1.9] Manufacturing licence number ('Mfg. Lic. No.') missing
+A10,MISSING_CUSTOMER_CARE,[R1.10] Customer care email or phone number missing
+A11,MISSING_INCLUSIVE_OF_TAXES,[R1.4] Missing 'Inclusive of all taxes' next to MRP
+A11,MRP_TEXT_TOO_SMALL,"[R2.1] MRP text height (5.00 px) is smaller than ingredient text height (10.00 px), ratio=0.50 < 1.0"
+A12,NONE,"No problems found (rules R1.1-R1.12, R2.1-R2.2, R3.1-R3.3 checked)"
